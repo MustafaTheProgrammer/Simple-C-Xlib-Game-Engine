@@ -14,15 +14,33 @@ typedef struct{
     uint32_t Pitch;
 } buffer;
 
+char sprite[4][4] = {{'1','0','1','0'},
+                     {'0','1','0','1'},
+                     {'1','0','1','0'},
+                     {'0','1','0','1'}};
+
 void setpixel(buffer *Buffer, int32_t x, int32_t y, uint32_t color){
-    uint32_t *pixel = (uint32_t *)((uint32_t *)Buffer->Memory + y * Buffer->Width + x);
-    *pixel = 0xffffff00;
+    uint32_t *pixel = (uint32_t *)((uint32_t *)Buffer->Memory + ((Buffer->Height-1) - y) * Buffer->Width + x);
+    *pixel = color;
 }
 
 void rect(buffer *Buffer, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color){
     for (int i = x; i < x + w; i++){
         for (int j = y; j < y + h; j++){
 	    setpixel(Buffer, i, j, color);
+	}
+    }
+}
+
+void blit(buffer *Buffer, int w, int h, char sprite[h][w], int32_t x, int32_t y, int scale){
+    for (int i = y; i < y+h; i++){
+        for (int j = x; j < x+w; j++){
+	    switch (sprite[i-y][j-x]){
+		case '0': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0x000000);
+		break;
+		case '1': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0xffffff);
+		break;
+	    }
 	}
     }
 }
@@ -62,7 +80,7 @@ int main(){
         printf("Couldn't register WM_DELETE_WINDOW property\n");
 
     int bitsperpixel = 32;
-    int bytesperpixel = bitsperpixel/8;
+    int bytesperpixel = 4;
     int windowbuffersize = windoww * windowh * bytesperpixel;
 
     buffer Buffer = {};
@@ -130,7 +148,8 @@ int main(){
 	    x++;
 	
 	//rendering to be done here
-	rect(&Buffer, x, y, 50, 50, 0xffffff00);
+	rect(&Buffer, 0, 0, 800, 600, 0xffffff);
+	blit(&Buffer, 4, 4, sprite, x, y, 8);
 
 	int sourcex = 0;
 	int sourcey = 0;
