@@ -19,6 +19,11 @@ char sprite[4][4] = {{'1','0','1','0'},
                      {'1','0','1','0'},
                      {'0','1','0','1'}};
 
+char sprite2[4][4] = {{'1','1','1','1'},
+                      {'0','1','1','1'},
+                      {'0','0','1','1'},
+                      {'0','0','0','1'}};
+
 void setpixel(buffer *Buffer, int32_t x, int32_t y, uint32_t color){
     uint32_t *pixel = (uint32_t *)((uint32_t *)Buffer->Memory + ((Buffer->Height-1) - y) * Buffer->Width + x);
     *pixel = color;
@@ -32,14 +37,40 @@ void rect(buffer *Buffer, int32_t x, int32_t y, int32_t w, int32_t h, uint32_t c
     }
 }
 
-void blit(buffer *Buffer, int w, int h, char sprite[h][w], int32_t x, int32_t y, int scale){
+void blit(buffer *Buffer, int w, int h, char sprite[h][w], int32_t x, int32_t y, int hflip, int vflip, int scale){
     for (int i = y; i < y+h; i++){
         for (int j = x; j < x+w; j++){
-	    switch (sprite[i-y][j-x]){
-		case '0': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0x000000);
-		break;
-		case '1': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0xffffff);
-		break;
+	    if (hflip == 0 && vflip == 0){
+	    	switch (sprite[i-y][abs(j-(x+(h-1)))]){
+			case '0': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0x000000);
+			break;
+			case '1': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0xffffff);
+			break;
+	    	}
+	    }
+	    else if (hflip == 1 && vflip == 0){
+	    	switch (sprite[i-y][j-x]){
+			case '0': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0x000000);
+			break;
+			case '1': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0xffffff);
+			break;
+	    	}
+	    }
+	    else if (hflip == 0 && vflip == 1){
+	    	switch (sprite[abs(i-(y+(h-1)))][abs(j-(x+(w-1)))]){
+		        case '0': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0x000000);
+			break;
+			case '1': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0xffffff);
+			break;
+	    	}
+	    }
+	    else if (hflip == 1 && vflip == 1){
+	    	switch (sprite[abs(i-(y+(h-1)))][j-x]){
+			case '0': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0x000000);
+			break;
+			case '1': rect(Buffer, x + (scale * (j-x)), y + (scale * (i-y)), scale, scale,  0xffffff);
+			break;
+	    	}
 	    }
 	}
     }
@@ -149,7 +180,12 @@ int main(){
 	
 	//rendering to be done here
 	rect(&Buffer, 0, 0, 800, 600, 0xffffff);
-	blit(&Buffer, 4, 4, sprite, x, y, 8);
+	blit(&Buffer, 4, 4, sprite, x, y, 0, 0, 8);
+
+	blit(&Buffer, 4, 4, sprite2, 400, 400, 0, 0, 8);
+	blit(&Buffer, 4, 4, sprite2, 450, 400, 1, 0, 8);
+	blit(&Buffer, 4, 4, sprite2, 400, 450, 0, 1, 8);
+	blit(&Buffer, 4, 4, sprite2, 450, 450, 1, 1, 8);
 
 	int sourcex = 0;
 	int sourcey = 0;
