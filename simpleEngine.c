@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 #define STATUS_ERROR 0
 
@@ -14,6 +15,10 @@ typedef struct{
     uint32_t Pitch;
 } buffer;
 
+int tiles[64];
+int winx;
+int winy;
+
 char sprite[4][4] = {{'1','0','1','0'},
                      {'0','1','0','1'},
                      {'1','0','1','0'},
@@ -23,6 +28,13 @@ char sprite2[4][4] = {{'1','1','1','1'},
                       {'0','1','1','1'},
                       {'0','0','1','1'},
                       {'0','0','0','1'}};
+
+int level[6][8] = {{1,1,1,1,1,1,1,1},
+   		   {1,1,0,0,0,1,2,1},
+   		   {1,1,0,1,0,1,0,1},
+   		   {1,0,0,1,0,1,0,1},
+   		   {1,0,1,0,0,0,0,1},
+   		   {1,1,1,1,1,1,1,1}};
 
 void setpixel(buffer *Buffer, int32_t x, int32_t y, uint32_t color){
     uint32_t *pixel = (uint32_t *)((uint32_t *)Buffer->Memory + ((Buffer->Height-1) - y) * Buffer->Width + x);
@@ -76,6 +88,36 @@ void blit(buffer *Buffer, int w, int h, char sprite[h][w], int32_t x, int32_t y,
     }
 }
 
+void createlevel(int w, int h, int level[h][w]){
+    for (int i = 0; i < h; i++){
+        for (int j = 0; j < w; j++){
+	    if (level[i][j] == 1){
+	       int found[3] = {-1, -1, -1}; //x to add, y to add, index of tile x
+	       for (int k = 0; k < sizeof(tiles) / sizeof(tiles[0]); k += 2){
+	           if (tiles[k] == -1){
+		       found[0] = j*100;
+		       found[1] = 500-(i*100);
+		       found[2] = k;
+		       break;
+		   }
+	       }
+	       if (found[2] != -1){
+	           tiles[found[2]] = found[0];
+		   tiles[found[2]+1] = found[1];
+	       }
+	    }
+	    else if (level[i][j] == 2){
+		winx = j*100;
+	        winy = 500-(i*100);
+	    }
+	}
+    }
+}
+
+int aabb(int minx1, int miny1, int maxx1, int maxy1, int minx2, int miny2, int maxx2, int maxy2){
+    return minx1<=maxx2 && maxx1>=minx2 && miny1<=maxy2 && maxy1>=miny2;
+}
+
 int main(){
     Display *display = XOpenDisplay(0);
     Window rootwindow = XDefaultRootWindow(display);
@@ -125,13 +167,21 @@ int main(){
     int bytesbetweenscanlines = 0;
     XImage *windowbuffer = XCreateImage(display, visualinfo.visual, visualinfo.depth, ZPixmap, offset, (char *)Buffer.Memory, windoww, windowh, bitsperpixel, bytesbetweenscanlines);
 
-    int x = 0;
-    int y = 50;
+    int x = 125;
+    int y = 125;
     int rkey;
+    int lkey;
+    int ukey;
+    int dkey;
+
+    for (int i = 0; i < sizeof(tiles) / sizeof(tiles[0]); i++)
+	tiles[i] = -1;
+
+    createlevel(8, 6, level);
 
     int running = 1;
     while (running){
-        while (XPending(display) > 0){
+	while (XPending(display) > 0){
 	    XEvent generalevent = {};
 	    XNextEvent(display, &generalevent);
 	    switch (generalevent.type){
@@ -140,12 +190,24 @@ int main(){
 		    XKeyPressedEvent *event = (XKeyPressedEvent *)&generalevent;
 	            if (event->keycode == XKeysymToKeycode(display, XK_Right))
 			rkey = 1;
+	            if (event->keycode == XKeysymToKeycode(display, XK_Left))
+			lkey = 1;
+	            if (event->keycode == XKeysymToKeycode(display, XK_Up))
+			ukey = 1;
+	            if (event->keycode == XKeysymToKeycode(display, XK_Down))
+			dkey = 1;
 		} break;
 		case KeyRelease:
 		{
 		    XKeyPressedEvent *event = (XKeyPressedEvent *)&generalevent;
 	            if (event->keycode == XKeysymToKeycode(display, XK_Right))
 			rkey = 0;
+	            if (event->keycode == XKeysymToKeycode(display, XK_Left))
+			lkey = 0;
+	            if (event->keycode == XKeysymToKeycode(display, XK_Up))
+			ukey = 0;
+	            if (event->keycode == XKeysymToKeycode(display, XK_Down))
+			dkey = 0;
 		} break;
 		case ClientMessage:
 		{
@@ -175,22 +237,57 @@ int main(){
 	    }
 	}
 	//update
-	if (rkey == 1)
-	    x++;
+	if (rkey == 1){
+	    x += 5;
+	    for (int i = 0; i < 64; i += 2){
+	        if (aabb(x, y, x+31, y+31, tiles[i], tiles[i+1], tiles[i]+99, tiles[i+1]+99))
+		    x -= 5;
+	    }
+	}
+	if (lkey == 1){
+	    x -= 5;
+	    for (int i = 0; i < 64; i += 2){
+	        if (aabb(x, y, x+31, y+31, tiles[i], tiles[i+1], tiles[i]+99, tiles[i+1]+99))
+		    x += 5;
+	    }
+	}
+	if (ukey == 1){
+	    y += 5;
+	    for (int i = 0; i < 64; i += 2){
+	        if (aabb(x, y, x+31, y+31, tiles[i], tiles[i+1], tiles[i]+99, tiles[i+1]+99))
+		    y -= 5;
+	    }
+	}
+	if (dkey == 1){
+	    y -= 5;
+	    for (int i = 0; i < 64; i += 2){
+	        if (aabb(x, y, x+31, y+31, tiles[i], tiles[i+1], tiles[i]+99, tiles[i+1]+99))
+		    y += 5;
+	    }
+	}
+        
+	if (aabb(x, y, x+31, y+31, winx, winy, winx+100, winy+100)){
+	    running = 0;
+	    printf("\033[H\033[2JYOU WIN!");
+	}
 	
 	//rendering to be done here
 	rect(&Buffer, 0, 0, 800, 600, 0xffffff);
 	blit(&Buffer, 4, 4, sprite, x, y, 0, 0, 8);
 
-	blit(&Buffer, 4, 4, sprite2, 400, 400, 0, 0, 8);
-	blit(&Buffer, 4, 4, sprite2, 450, 400, 1, 0, 8);
-	blit(&Buffer, 4, 4, sprite2, 400, 450, 0, 1, 8);
-	blit(&Buffer, 4, 4, sprite2, 450, 450, 1, 1, 8);
+	blit(&Buffer, 4, 4, sprite2, winx, winy, 0, 0, 8);
+	blit(&Buffer, 4, 4, sprite2, winx+50, winy, 1, 0, 8);
+	blit(&Buffer, 4, 4, sprite2, winx, winy+50, 0, 1, 8);
+	blit(&Buffer, 4, 4, sprite2, winx+50, winy+50, 1, 1, 8);
+
+	for (int i = 0; i < 64; i += 2)
+	    rect(&Buffer, tiles[i], tiles[i+1], 100, 100, 0x000000);
 
 	int sourcex = 0;
 	int sourcey = 0;
 	int destx = 0;
 	int desty = 0;
 	XPutImage(display, mainwindow, context, windowbuffer, sourcex, sourcey, destx, desty, windoww, windowh);
+	usleep(25 * 1000);
     }
 }
